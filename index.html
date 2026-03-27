@@ -1,0 +1,777 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Player</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;1,300;1,400&family=Outfit:wght@200;300;400&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#080810;
+  --glass:rgba(255,255,255,0.04);
+  --glass2:rgba(255,255,255,0.08);
+  --border:rgba(255,255,255,0.09);
+  --gold:#d4a843;
+  --gold2:#f0c96a;
+  --gold-glow:rgba(212,168,67,0.22);
+  --text:#f0ede8;
+  --text2:#a09a90;
+  --text3:#5a5550;
+  --red:#e05555;
+  --r:20px;
+}
+html,body{width:100%;height:100%;overflow:hidden;background:var(--bg);color:var(--text);font-family:'Outfit',sans-serif;-webkit-tap-highlight-color:transparent;-webkit-font-smoothing:antialiased}
+
+/* ── VIEWS ── */
+.view{position:fixed;inset:0;display:flex;flex-direction:column;visibility:hidden;pointer-events:none;z-index:1;background:var(--bg);padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}
+.view.active{visibility:visible;pointer-events:all;z-index:2}
+
+/* ── TOAST ── */
+#toast{position:fixed;bottom:calc(env(safe-area-inset-bottom)+24px);left:16px;right:16px;background:#3a1010;color:#ffaaaa;border:1px solid #7a2a2a;border-radius:14px;padding:14px 18px;font-size:14px;line-height:1.5;text-align:center;z-index:999;display:none}
+#toast.show{display:block}
+
+/* ══════════════════════════════════
+   EMPTY VIEW
+══════════════════════════════════ */
+#empty-view{align-items:center;justify-content:center;gap:24px;padding:48px 36px;text-align:center}
+.logo{width:88px;height:88px;border-radius:50%;background:conic-gradient(from 180deg at 50% 50%, #1a1a24, #2a2830, #1a1a24);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;position:relative}
+.logo::after{content:'';position:absolute;inset:12px;border-radius:50%;border:1px solid rgba(212,168,67,0.3)}
+.logo-inner{width:22px;height:22px;border-radius:50%;background:radial-gradient(circle,var(--gold) 5px,#1c1c28 5px);box-shadow:0 0 0 5px #1c1c28,0 0 20px rgba(212,168,67,0.2)}
+.e-title{font-family:'Cormorant Garamond',serif;font-size:36px;font-weight:300;line-height:1.15;color:var(--text);letter-spacing:-0.5px}
+.e-title em{font-style:italic;color:var(--gold2)}
+.e-hint{font-size:13px;color:var(--text3);line-height:1.7;background:rgba(212,168,67,0.07);border:1px solid rgba(212,168,67,0.18);border-radius:14px;padding:14px 18px;max-width:300px}
+.e-hint strong{color:var(--gold)}
+.add-big{display:inline-flex;align-items:center;gap:12px;background:var(--gold);color:#0a0a0c;border:none;border-radius:50px;padding:18px 36px;font-family:'Outfit',sans-serif;font-size:15px;font-weight:400;letter-spacing:0.04em;cursor:pointer;transition:opacity .15s,transform .1s}
+.add-big:active{opacity:.85;transform:scale(.97)}
+.e-formats{font-size:12px;color:var(--text3);letter-spacing:.08em}
+@keyframes bob{0%,100%{transform:translateY(0);opacity:.5}50%{transform:translateY(-7px);opacity:1}}
+.bob{animation:bob 2.2s ease-in-out infinite}
+
+/* ══════════════════════════════════
+   PLAYER VIEW
+══════════════════════════════════ */
+
+/* ── Art Background ── */
+#art-bg{position:absolute;inset:-40px;background:var(--bg);background-size:cover;background-position:center;filter:blur(60px) saturate(1.4) brightness(0.35);transition:opacity .6s ease,background-image .6s ease;opacity:0;z-index:0}
+#art-bg.show{opacity:1}
+#art-bg-overlay{position:absolute;inset:0;background:linear-gradient(to bottom,rgba(8,8,16,0.7) 0%,rgba(8,8,16,0.4) 40%,rgba(8,8,16,0.85) 80%,rgba(8,8,16,1) 100%);z-index:0}
+#player-view{position:relative}
+#player-view > *{position:relative;z-index:1}
+
+/* ── Top Bar ── */
+.topbar{display:flex;align-items:center;justify-content:space-between;padding:14px 20px 8px;flex-shrink:0}
+.tabs{display:flex;align-items:center;gap:4px}
+.tab{font-size:12px;letter-spacing:.1em;text-transform:uppercase;font-weight:300;color:var(--text3);padding:7px 14px;border-radius:20px;cursor:pointer;transition:all .2s}
+.tab.on{color:var(--gold);background:var(--gold-glow)}
+.tab-sep{color:var(--border);font-size:10px;margin:0 2px}
+.icon-btn{width:36px;height:36px;border-radius:50%;background:var(--glass);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--text2);transition:background .15s;flex-shrink:0}
+.icon-btn:active{background:var(--glass2)}
+
+/* ── NOW PLAYING PANEL ── */
+.now-panel{flex:1;display:flex;flex-direction:column;align-items:center;padding:4px 28px 0;overflow:hidden}
+.now-panel.gone{display:none}
+
+/* Art area */
+.art-wrap{position:relative;width:100%;max-width:300px;margin:0 auto 22px;flex-shrink:0}
+.art-box{width:100%;aspect-ratio:1;border-radius:22px;background:linear-gradient(135deg,#1a1a26,#12121c);border:1px solid var(--border);overflow:hidden;position:relative;box-shadow:0 20px 60px rgba(0,0,0,0.7),0 0 0 1px rgba(255,255,255,0.04);transition:box-shadow .4s}
+.art-box.has-art{box-shadow:0 20px 80px rgba(0,0,0,0.8),0 0 40px rgba(212,168,67,0.12)}
+.art-img{width:100%;height:100%;object-fit:cover;display:none}
+.art-img.show{display:block}
+.art-vinyl{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}
+.art-vinyl.hidden{display:none}
+.vinyl-disc{width:110px;height:110px;border-radius:50%;background:repeating-radial-gradient(circle at 50%,#1e1e2a 0,#141420 4px,#1e1e2a 8px);border:1px solid rgba(255,255,255,0.06);display:flex;align-items:center;justify-content:center;animation:spin 6s linear infinite;animation-play-state:paused;box-shadow:0 4px 24px rgba(0,0,0,0.6)}
+.vinyl-disc.spin{animation-play-state:running}
+@keyframes spin{to{transform:rotate(360deg)}}
+.vinyl-hole{width:18px;height:18px;border-radius:50%;background:var(--bg);border:2px solid rgba(212,168,67,0.4)}
+.art-add{position:absolute;bottom:10px;right:10px;width:34px;height:34px;border-radius:50%;background:rgba(0,0,0,0.6);border:1px solid rgba(255,255,255,0.2);display:flex;align-items:center;justify-content:center;cursor:pointer;backdrop-filter:blur(8px);transition:background .15s}
+.art-add:active{background:rgba(212,168,67,0.3)}
+.loading-arc{position:absolute;inset:-3px;border-radius:25px;border:2px solid transparent;border-top-color:var(--gold);animation:spin .9s linear infinite;display:none;pointer-events:none}
+.loading-arc.show{display:block}
+
+/* Track info */
+.track-name{font-family:'Cormorant Garamond',serif;font-size:28px;font-weight:400;color:var(--text);text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;width:100%;line-height:1.1;margin-bottom:6px;letter-spacing:-0.2px}
+.track-by{font-size:13px;color:var(--text2);text-align:center;letter-spacing:.12em;text-transform:uppercase;font-weight:300;width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:18px}
+
+/* Progress */
+.prog-wrap{width:100%;margin-bottom:18px}
+.prog-bar{width:100%;height:4px;background:rgba(255,255,255,0.08);border-radius:2px;cursor:pointer;position:relative;margin-bottom:10px;border-radius:4px}
+.prog-fill{height:100%;background:linear-gradient(90deg,rgba(212,168,67,0.6),var(--gold));border-radius:4px;width:0%;position:relative;transition:width .1s linear}
+.prog-fill::after{content:'';position:absolute;right:-6px;top:50%;transform:translateY(-50%);width:14px;height:14px;border-radius:50%;background:var(--gold);box-shadow:0 0 10px rgba(212,168,67,0.7)}
+.prog-times{display:flex;justify-content:space-between;font-size:12px;color:var(--text3);letter-spacing:.04em;font-weight:300}
+
+/* Controls */
+.controls{display:flex;align-items:center;justify-content:center;gap:20px;width:100%;margin-bottom:18px}
+.ctrl{background:none;border:none;cursor:pointer;display:flex;align-items:center;justify-content:center;color:var(--text3);padding:10px;border-radius:50%;-webkit-tap-highlight-color:transparent;transition:color .15s,transform .1s}
+.ctrl:active{transform:scale(.84)}
+.ctrl.on{color:var(--gold)}
+.ctrl.mid{color:var(--text2)}
+.play-ring{width:66px;height:66px;border-radius:50%;background:var(--gold);border:none;display:flex;align-items:center;justify-content:center;cursor:pointer;color:#060608;box-shadow:0 6px 24px rgba(212,168,67,0.4),0 0 0 8px rgba(212,168,67,0.08);-webkit-tap-highlight-color:transparent;transition:transform .1s,box-shadow .2s}
+.play-ring:active{transform:scale(.93);box-shadow:0 2px 12px rgba(212,168,67,0.3)}
+
+/* Bottom row: vol + EQ btn */
+.bottom-row{display:flex;align-items:center;gap:12px;width:100%;padding:0 2px}
+.vol-row{display:flex;align-items:center;gap:10px;flex:1}
+.vol-icon{color:var(--text3);flex-shrink:0}
+input[type=range].vol{-webkit-appearance:none;flex:1;height:3px;border-radius:2px;background:rgba(255,255,255,0.1);outline:none;cursor:pointer}
+input[type=range].vol::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;border-radius:50%;background:var(--text2);cursor:pointer;transition:background .15s}
+input[type=range].vol:active::-webkit-slider-thumb{background:var(--gold)}
+.eq-toggle{display:flex;align-items:center;gap:6px;background:var(--glass);border:1px solid var(--border);border-radius:50px;padding:8px 14px;cursor:pointer;font-size:12px;color:var(--text2);letter-spacing:.08em;font-weight:300;flex-shrink:0;transition:all .2s}
+.eq-toggle.on{background:var(--gold-glow);border-color:rgba(212,168,67,0.4);color:var(--gold)}
+.eq-toggle:active{transform:scale(.95)}
+
+/* ══════════════════════════════════
+   EQ SHEET
+══════════════════════════════════ */
+#eq-sheet{position:fixed;left:0;right:0;bottom:0;background:#0e0e1a;border-top:1px solid var(--border);border-radius:28px 28px 0 0;padding:0 0 env(safe-area-inset-bottom);z-index:50;transform:translateY(100%);transition:transform .38s cubic-bezier(.32,.72,0,1);will-change:transform}
+#eq-sheet.open{transform:translateY(0)}
+.eq-handle{width:36px;height:4px;background:rgba(255,255,255,0.15);border-radius:2px;margin:14px auto 0}
+.eq-title{text-align:center;font-family:'Cormorant Garamond',serif;font-size:20px;font-weight:300;color:var(--text2);letter-spacing:.05em;padding:10px 0 6px}
+
+/* Presets */
+.presets{display:flex;gap:8px;justify-content:center;padding:0 20px 16px;overflow-x:auto;scrollbar-width:none}
+.presets::-webkit-scrollbar{display:none}
+.preset{flex-shrink:0;padding:6px 14px;border-radius:20px;border:1px solid var(--border);font-size:12px;color:var(--text3);cursor:pointer;transition:all .15s;letter-spacing:.06em;font-weight:300}
+.preset.on{background:var(--gold-glow);border-color:rgba(212,168,67,0.4);color:var(--gold)}
+.preset:active{transform:scale(.95)}
+
+/* EQ Bands */
+.eq-bands{display:flex;align-items:flex-end;justify-content:space-around;padding:0 16px 10px;gap:4px}
+.eq-band{display:flex;flex-direction:column;align-items:center;gap:6px;flex:1}
+.eq-val{font-size:11px;color:var(--gold);letter-spacing:.04em;min-height:16px;text-align:center;font-weight:300}
+.eq-slider-wrap{height:110px;display:flex;align-items:center;justify-content:center}
+input[type=range].eq-slider{-webkit-appearance:slider-vertical;appearance:slider-vertical;writing-mode:vertical-lr;direction:rtl;width:28px;height:110px;background:transparent;outline:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
+input[type=range].eq-slider::-webkit-slider-runnable-track{width:3px;background:rgba(255,255,255,0.1);border-radius:2px}
+input[type=range].eq-slider::-webkit-slider-thumb{-webkit-appearance:none;width:20px;height:20px;border-radius:50%;background:var(--gold);border:2px solid rgba(212,168,67,0.3);box-shadow:0 0 8px rgba(212,168,67,0.4);cursor:pointer}
+.eq-label{font-size:10px;color:var(--text3);letter-spacing:.1em;text-transform:uppercase;font-weight:300}
+
+/* Boost */
+.boost-row{display:flex;align-items:center;gap:14px;padding:8px 24px 20px;border-top:1px solid rgba(255,255,255,0.05);margin-top:4px}
+.boost-label{font-size:12px;color:var(--text3);letter-spacing:.08em;text-transform:uppercase;font-weight:300;flex-shrink:0;min-width:44px}
+input[type=range].boost{-webkit-appearance:none;flex:1;height:4px;border-radius:2px;background:rgba(255,255,255,0.1);outline:none;cursor:pointer}
+input[type=range].boost::-webkit-slider-thumb{-webkit-appearance:none;width:20px;height:20px;border-radius:50%;background:var(--gold2);box-shadow:0 0 10px rgba(212,168,67,0.5);cursor:pointer}
+.boost-val{font-size:12px;color:var(--gold);min-width:40px;text-align:right;letter-spacing:.04em;font-weight:300}
+
+/* EQ backdrop */
+#eq-backdrop{position:fixed;inset:0;background:rgba(0,0,0,0);z-index:49;display:none;transition:background .3s}
+#eq-backdrop.open{display:block;background:rgba(0,0,0,0.5)}
+
+/* ══════════════════════════════════
+   QUEUE PANEL
+══════════════════════════════════ */
+.queue-panel{display:none;flex-direction:column;flex:1;overflow:hidden}
+.queue-panel.on{display:flex}
+
+.mini-now{flex-shrink:0;margin:8px 14px;background:var(--glass);border:1px solid var(--border);border-radius:18px;padding:12px 14px;display:flex;align-items:center;gap:12px;cursor:pointer;backdrop-filter:blur(10px)}
+.mini-art{width:44px;height:44px;border-radius:10px;background:#1a1a26;border:1px solid var(--border);overflow:hidden;flex-shrink:0;display:flex;align-items:center;justify-content:center}
+.mini-art img{width:100%;height:100%;object-fit:cover;display:none}
+.mini-art img.show{display:block}
+.mini-disc-sm{width:18px;height:18px;border-radius:50%;background:repeating-radial-gradient(circle,#1e1e2a 0,#141420 2px,#1e1e2a 4px);animation:spin 3s linear infinite;animation-play-state:paused;border:1px solid rgba(255,255,255,0.1)}
+.mini-disc-sm.spin{animation-play-state:running}
+.mini-info{flex:1;overflow:hidden}
+.mini-name{font-family:'Cormorant Garamond',serif;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--text);line-height:1.2}
+.mini-prog-wrap{width:100%;height:2px;background:rgba(255,255,255,0.08);border-radius:1px;margin-top:6px}
+.mini-prog-fill{height:100%;background:var(--gold);border-radius:1px;width:0%}
+.mini-play-btn{width:38px;height:38px;border-radius:50%;background:var(--gold);border:none;display:flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0;color:#060608;-webkit-tap-highlight-color:transparent}
+.mini-play-btn:active{transform:scale(.9)}
+
+.q-header{display:flex;align-items:center;justify-content:space-between;padding:6px 20px 10px;flex-shrink:0}
+.q-count{font-size:12px;color:var(--text3);letter-spacing:.1em;font-weight:300}
+.shuffle-pill{font-size:12px;color:var(--text3);cursor:pointer;padding:5px 12px;border-radius:14px;border:1px solid var(--border);letter-spacing:.06em;font-weight:300;transition:all .15s}
+.shuffle-pill.on{color:var(--gold);border-color:rgba(212,168,67,0.4);background:var(--gold-glow)}
+
+.track-list{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:0 12px 16px}
+.track-list::-webkit-scrollbar{display:none}
+
+.t-row{display:flex;align-items:center;gap:12px;padding:10px 10px;border-radius:14px;cursor:pointer;transition:background .15s}
+.t-row:active{background:rgba(255,255,255,0.04)}
+.t-row.on{background:rgba(212,168,67,0.08)}
+.t-thumb{width:46px;height:46px;border-radius:10px;background:#1a1a26;border:1px solid var(--border);overflow:hidden;flex-shrink:0;display:flex;align-items:center;justify-content:center;position:relative}
+.t-thumb img{width:100%;height:100%;object-fit:cover;display:none}
+.t-thumb img.show{display:block}
+.t-disc{width:16px;height:16px;border-radius:50%;background:repeating-radial-gradient(circle,#1e1e2a 0,#141420 2px,#1e1e2a 4px);border:1px solid rgba(255,255,255,0.08)}
+.t-row.on .t-disc{animation:spin 3s linear infinite}
+.t-meta{flex:1;overflow:hidden}
+.t-title{font-family:'Cormorant Garamond',serif;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--text);line-height:1.2}
+.t-row.on .t-title{color:var(--gold)}
+.t-artist{font-size:12px;color:var(--text3);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:300}
+.t-dur{font-size:11px;color:var(--text3);flex-shrink:0;letter-spacing:.04em;font-weight:300}
+
+#file-input{display:none}
+#art-input{display:none}
+</style>
+</head>
+<body>
+
+<div id="toast"></div>
+
+<!-- ══ EMPTY VIEW ══ -->
+<div id="empty-view" class="view active">
+  <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;padding:48px 36px;text-align:center">
+    <div class="logo"><div class="logo-inner"></div></div>
+    <div class="e-title">Your Music,<br><em>Offline.</em></div>
+    <div class="e-hint">📱 Open this file in <strong>Safari</strong> for audio to work. Already in Safari? You're set.</div>
+    <div class="empty-sub" style="font-size:13px;color:var(--text2)">No streaming. No internet. Just your files.</div>
+    <button class="add-big" id="empty-add">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+      Add Audio Files
+    </button>
+    <div class="e-formats bob">MP3 · M4A · AAC · WAV · FLAC</div>
+  </div>
+</div>
+
+<!-- ══ PLAYER VIEW ══ -->
+<div id="player-view" class="view">
+  <div id="art-bg"></div>
+  <div id="art-bg-overlay"></div>
+
+  <!-- Top bar -->
+  <div class="topbar">
+    <div class="tabs">
+      <div class="tab on" id="tab-now" onclick="switchTab('now')">Now Playing</div>
+      <span class="tab-sep">·</span>
+      <div class="tab" id="tab-queue" onclick="switchTab('queue')">Queue</div>
+    </div>
+    <div class="icon-btn" id="player-add">+</div>
+  </div>
+
+  <!-- NOW PLAYING -->
+  <div class="now-panel" id="now-panel">
+
+    <!-- Artwork -->
+    <div class="art-wrap">
+      <div class="art-box" id="art-box">
+        <img id="art-img" class="art-img" alt="Album Art">
+        <div class="art-vinyl" id="art-vinyl">
+          <div class="vinyl-disc" id="vinyl-disc">
+            <div class="vinyl-hole"></div>
+          </div>
+        </div>
+        <div class="loading-arc" id="loading-arc"></div>
+      </div>
+      <div class="art-add" id="art-add-btn" title="Add artwork">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+      </div>
+    </div>
+
+    <!-- Info -->
+    <div class="track-name" id="track-name">—</div>
+    <div class="track-by" id="track-by">No track selected</div>
+
+    <!-- Progress -->
+    <div class="prog-wrap">
+      <div class="prog-bar" id="prog-bar"><div class="prog-fill" id="prog-fill"></div></div>
+      <div class="prog-times"><span id="t-cur">0:00</span><span id="t-tot">0:00</span></div>
+    </div>
+
+    <!-- Controls -->
+    <div class="controls">
+      <button class="ctrl" id="shuffle-btn" onclick="toggleShuffle()">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/></svg>
+      </button>
+      <button class="ctrl mid" onclick="prevTrack()">
+        <svg width="30" height="30" viewBox="0 0 24 24" fill="currentColor"><path d="M6 6h2v12H6zm3.5 6 8.5 6V6z"/></svg>
+      </button>
+      <button class="play-ring" id="play-btn">
+        <svg id="ico-play" width="28" height="28" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+        <svg id="ico-pause" width="28" height="28" viewBox="0 0 24 24" fill="currentColor" style="display:none"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+      </button>
+      <button class="ctrl mid" onclick="nextTrack()">
+        <svg width="30" height="30" viewBox="0 0 24 24" fill="currentColor"><path d="M6 18l8.5-6L6 6v12zM16 6h2v12h-2z"/></svg>
+      </button>
+      <button class="ctrl" id="repeat-btn" onclick="toggleRepeat()">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 014-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 01-4 4H3"/></svg>
+      </button>
+    </div>
+
+    <!-- Volume + EQ toggle -->
+    <div class="bottom-row">
+      <div class="vol-row">
+        <svg class="vol-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/></svg>
+        <input type="range" class="vol" id="vol-slider" min="0" max="1" step="0.01" value="1" oninput="setVol(this.value)">
+        <svg class="vol-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 010 7.07M19.07 4.93a10 10 0 010 14.14"/></svg>
+      </div>
+      <div class="eq-toggle" id="eq-toggle-btn" onclick="openEQ()">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
+        EQ
+      </div>
+    </div>
+
+  </div><!-- /now-panel -->
+
+  <!-- QUEUE PANEL -->
+  <div class="queue-panel" id="queue-panel">
+    <div class="mini-now" onclick="switchTab('now')">
+      <div class="mini-art" id="mini-art">
+        <img id="mini-art-img" alt="">
+        <div class="mini-disc-sm" id="mini-disc"></div>
+      </div>
+      <div class="mini-info">
+        <div class="mini-name" id="mini-name">No track</div>
+        <div class="mini-prog-wrap"><div class="mini-prog-fill" id="mini-prog-fill"></div></div>
+      </div>
+      <button class="mini-play-btn" onclick="event.stopPropagation();handlePlay()">
+        <svg id="mini-ico-play" width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+        <svg id="mini-ico-pause" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="display:none"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+      </button>
+    </div>
+    <div class="q-header">
+      <div class="q-count" id="q-count">0 tracks</div>
+      <div class="shuffle-pill" id="shuffle-pill" onclick="toggleShuffle()">Shuffle</div>
+    </div>
+    <div class="track-list" id="track-list"></div>
+  </div>
+
+</div><!-- /player-view -->
+
+<!-- ══ EQ SHEET ══ -->
+<div id="eq-backdrop" onclick="closeEQ()"></div>
+<div id="eq-sheet">
+  <div class="eq-handle"></div>
+  <div class="eq-title">Equalizer</div>
+
+  <!-- Presets -->
+  <div class="presets" id="presets">
+    <div class="preset on" data-preset="flat">Flat</div>
+    <div class="preset" data-preset="bass">Bass Boost</div>
+    <div class="preset" data-preset="vocal">Vocal</div>
+    <div class="preset" data-preset="electronic">Electronic</div>
+    <div class="preset" data-preset="treble">Treble</div>
+    <div class="preset" data-preset="acoustic">Acoustic</div>
+  </div>
+
+  <!-- Band sliders -->
+  <div class="eq-bands" id="eq-bands">
+    <!-- Rendered by JS -->
+  </div>
+
+  <!-- Boost -->
+  <div class="boost-row">
+    <span class="boost-label">Boost</span>
+    <input type="range" class="boost" id="boost-slider" min="0" max="20" step="0.5" value="0" oninput="setBoost(this.value)">
+    <span class="boost-val" id="boost-val">0 dB</span>
+  </div>
+</div>
+
+<input type="file" id="file-input" multiple>
+<input type="file" id="art-input" accept="image/*">
+
+<script>
+// ════════════════════════════════════════
+//  STATE
+// ════════════════════════════════════════
+const audio = new Audio();
+let tracks = [], idx = -1, isPlaying = false;
+let shuffleOn = false, repeatMode = 0, shuffleOrder = [];
+let blobUrl = null;
+
+// Web Audio
+let actx = null, sourceNode = null, boostNode = null, compNode = null;
+let eqNodes = [];
+const EQ_BANDS = [
+  { label:'Sub',  freq:60,    type:'lowshelf' },
+  { label:'Bass', freq:250,   type:'peaking'  },
+  { label:'Mid',  freq:1000,  type:'peaking'  },
+  { label:'Pres', freq:4000,  type:'peaking'  },
+  { label:'Air',  freq:12000, type:'highshelf'},
+];
+const PRESETS = {
+  flat:       [0,0,0,0,0],
+  bass:       [8,6,0,-1,-1],
+  vocal:      [-2,0,5,4,2],
+  electronic: [6,4,-1,2,5],
+  treble:     [-1,-1,0,4,8],
+  acoustic:   [3,2,0,2,3],
+};
+let eqGains = [0,0,0,0,0];
+let boostDb = 0;
+
+// ════════════════════════════════════════
+//  AUDIO CONTEXT SETUP
+// ════════════════════════════════════════
+function ensureAudioContext() {
+  if (actx) return;
+  actx = new (window.AudioContext || window.webkitAudioContext)();
+  sourceNode = actx.createMediaElementSource(audio);
+  boostNode = actx.createGain();
+  boostNode.gain.value = 1;
+  compNode = actx.createDynamicsCompressor();
+  compNode.threshold.value = -3;
+  compNode.knee.value = 6;
+  compNode.ratio.value = 4;
+  compNode.attack.value = 0.003;
+  compNode.release.value = 0.1;
+  // Create EQ filters
+  eqNodes = EQ_BANDS.map((b, i) => {
+    const f = actx.createBiquadFilter();
+    f.type = b.type;
+    f.frequency.value = b.freq;
+    f.gain.value = eqGains[i];
+    f.Q.value = 1.2;
+    return f;
+  });
+  // Chain: source → boost → eq[0..4] → comp → out
+  let node = sourceNode;
+  node.connect(boostNode);
+  node = boostNode;
+  eqNodes.forEach(f => { node.connect(f); node = f; });
+  node.connect(compNode);
+  compNode.connect(actx.destination);
+}
+
+function setVol(v) { audio.volume = v; }
+
+function setBoost(db) {
+  boostDb = parseFloat(db);
+  document.getElementById('boost-val').textContent = (boostDb >= 0 ? '+' : '') + boostDb.toFixed(1) + ' dB';
+  if (boostNode) boostNode.gain.value = Math.pow(10, boostDb / 20);
+  clearPresetActive();
+}
+
+function setEQBand(i, val) {
+  eqGains[i] = parseFloat(val);
+  // Update display
+  const valEl = document.getElementById('eq-val-' + i);
+  if (valEl) valEl.textContent = (val >= 0 ? '+' : '') + parseFloat(val).toFixed(0) + ' dB';
+  if (eqNodes[i]) eqNodes[i].gain.value = parseFloat(val);
+}
+
+// ════════════════════════════════════════
+//  EQ UI BUILD
+// ════════════════════════════════════════
+function buildEQBands() {
+  const wrap = document.getElementById('eq-bands');
+  wrap.innerHTML = '';
+  EQ_BANDS.forEach((b, i) => {
+    const div = document.createElement('div');
+    div.className = 'eq-band';
+    div.innerHTML = `
+      <div class="eq-val" id="eq-val-${i}">0 dB</div>
+      <div class="eq-slider-wrap">
+        <input type="range" class="eq-slider" id="eq-slider-${i}"
+          min="-12" max="12" step="0.5" value="0"
+          oninput="setEQBand(${i}, this.value); clearPresetActive()">
+      </div>
+      <div class="eq-label">${b.label}</div>`;
+    wrap.appendChild(div);
+  });
+}
+buildEQBands();
+
+function applyPreset(name) {
+  const vals = PRESETS[name];
+  if (!vals) return;
+  vals.forEach((v, i) => {
+    eqGains[i] = v;
+    const sl = document.getElementById('eq-slider-' + i);
+    if (sl) sl.value = v;
+    setEQBand(i, v);
+  });
+  document.querySelectorAll('.preset').forEach(p => p.classList.toggle('on', p.dataset.preset === name));
+}
+
+function clearPresetActive() {
+  document.querySelectorAll('.preset').forEach(p => p.classList.remove('on'));
+}
+
+document.querySelectorAll('.preset').forEach(p => {
+  p.addEventListener('click', () => applyPreset(p.dataset.preset));
+});
+
+// ════════════════════════════════════════
+//  EQ SHEET OPEN/CLOSE
+// ════════════════════════════════════════
+function openEQ() {
+  document.getElementById('eq-sheet').classList.add('open');
+  document.getElementById('eq-backdrop').classList.add('open');
+  document.getElementById('eq-toggle-btn').classList.add('on');
+}
+function closeEQ() {
+  document.getElementById('eq-sheet').classList.remove('open');
+  document.getElementById('eq-backdrop').classList.remove('open');
+  document.getElementById('eq-toggle-btn').classList.remove('on');
+}
+
+// ════════════════════════════════════════
+//  FILE INPUT
+// ════════════════════════════════════════
+const $ = id => document.getElementById(id);
+$('empty-add').onclick = () => $('file-input').click();
+$('player-add').onclick = () => $('file-input').click();
+$('art-add-btn').onclick = () => { if (idx >= 0) $('art-input').click(); };
+
+$('file-input').addEventListener('change', async e => {
+  const files = [...e.target.files];
+  if (!files.length) return;
+  for (const f of files) {
+    if (tracks.find(t => t.name === f.name)) continue;
+    const { title, artist } = parseName(f.name);
+    const dur = await getDur(f);
+    tracks.push({ name: f.name, title, artist, dur, file: f, art: null });
+  }
+  e.target.value = '';
+  buildShuffle();
+  renderQueue();
+  $('empty-view').classList.remove('active');
+  $('player-view').classList.add('active');
+  if (idx === -1) loadTrack(0, false);
+});
+
+$('art-input').addEventListener('change', e => {
+  const f = e.target.files[0];
+  if (!f || idx < 0) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    tracks[idx].art = ev.target.result;
+    applyArt(ev.target.result);
+    renderQueue(); // refresh thumbnails
+  };
+  reader.readAsDataURL(f);
+  e.target.value = '';
+});
+
+// ════════════════════════════════════════
+//  ARTWORK
+// ════════════════════════════════════════
+function applyArt(dataUrl) {
+  const img = $('art-img');
+  const vinyl = $('art-vinyl');
+  const box = $('art-box');
+  const bg = $('art-bg');
+  const miniImg = $('mini-art-img');
+
+  if (dataUrl) {
+    img.src = dataUrl;
+    img.classList.add('show');
+    vinyl.classList.add('hidden');
+    box.classList.add('has-art');
+    bg.style.backgroundImage = `url(${dataUrl})`;
+    bg.classList.add('show');
+    miniImg.src = dataUrl;
+    miniImg.classList.add('show');
+    $('mini-disc').style.display = 'none';
+  } else {
+    img.src = '';
+    img.classList.remove('show');
+    vinyl.classList.remove('hidden');
+    box.classList.remove('has-art');
+    bg.style.backgroundImage = '';
+    bg.classList.remove('show');
+    miniImg.src = '';
+    miniImg.classList.remove('show');
+    $('mini-disc').style.display = '';
+  }
+}
+
+// ════════════════════════════════════════
+//  TRACK LOADING & PLAYBACK
+// ════════════════════════════════════════
+function getDur(file) {
+  return new Promise(res => {
+    const url = URL.createObjectURL(file);
+    const a = document.createElement('audio');
+    const done = d => { try { URL.revokeObjectURL(url); } catch(e){} res(d); };
+    a.addEventListener('loadedmetadata', () => done(a.duration || 0), { once: true });
+    a.addEventListener('error', () => done(0), { once: true });
+    setTimeout(() => done(0), 4000);
+    a.src = url; a.load();
+  });
+}
+
+function loadTrack(i, autoPlay) {
+  if (i < 0 || i >= tracks.length) return;
+  idx = i;
+  const t = tracks[i];
+  $('track-name').textContent = t.title;
+  $('track-by').textContent = t.artist;
+  $('mini-name').textContent = t.title;
+  $('t-tot').textContent = fmt(t.dur);
+  $('prog-fill').style.width = '0%';
+  $('mini-prog-fill').style.width = '0%';
+  $('t-cur').textContent = '0:00';
+  applyArt(t.art);
+  updateQueueActive();
+  if (autoPlay) startPlay(); else setPlaying(false);
+}
+
+function startPlay() {
+  if (idx < 0) return;
+  ensureAudioContext();
+  if (actx.state === 'suspended') actx.resume();
+  audio.pause();
+  if (blobUrl) { URL.revokeObjectURL(blobUrl); blobUrl = null; }
+  blobUrl = URL.createObjectURL(tracks[idx].file);
+  audio.src = blobUrl;
+  showSpinner(true);
+  audio.addEventListener('canplay', () => {
+    showSpinner(false);
+    const p = audio.play();
+    if (p) p.then(() => setPlaying(true)).catch(err => { setPlaying(false); toast('Playback error: ' + err.message); });
+  }, { once: true });
+  audio.addEventListener('error', () => {
+    showSpinner(false); setPlaying(false);
+    const m = {1:'Aborted',2:'Network error',3:'Decode error — try MP3 or M4A',4:'Format not supported'};
+    toast(m[audio.error?.code] || 'Unknown error');
+  }, { once: true });
+  audio.load();
+}
+
+function handlePlay() {
+  if (idx === -1) { if (tracks.length) loadTrack(0, true); return; }
+  if (isPlaying) { audio.pause(); setPlaying(false); }
+  else {
+    ensureAudioContext();
+    if (actx.state === 'suspended') actx.resume();
+    if (!blobUrl) { startPlay(); return; }
+    const p = audio.play();
+    if (p) p.then(() => setPlaying(true)).catch(() => startPlay());
+    else setPlaying(true);
+  }
+}
+$('play-btn').addEventListener('click', handlePlay);
+
+// ════════════════════════════════════════
+//  AUDIO EVENTS
+// ════════════════════════════════════════
+audio.addEventListener('timeupdate', () => {
+  if (!audio.duration) return;
+  const pct = (audio.currentTime / audio.duration) * 100 + '%';
+  $('prog-fill').style.width = pct;
+  $('mini-prog-fill').style.width = pct;
+  $('t-cur').textContent = fmt(audio.currentTime);
+});
+audio.addEventListener('ended', () => {
+  if (repeatMode === 2) { audio.currentTime = 0; audio.play(); return; }
+  if (repeatMode === 1 || shuffleOn || idx < tracks.length - 1) nextTrack();
+  else setPlaying(false);
+});
+audio.addEventListener('waiting', () => showSpinner(true));
+audio.addEventListener('playing', () => showSpinner(false));
+
+// ════════════════════════════════════════
+//  SEEK
+// ════════════════════════════════════════
+const progBar = $('prog-bar');
+const doSeek = x => {
+  if (!audio.duration) return;
+  const r = progBar.getBoundingClientRect();
+  audio.currentTime = Math.max(0, Math.min(1, (x - r.left) / r.width)) * audio.duration;
+};
+progBar.addEventListener('click', e => doSeek(e.clientX));
+progBar.addEventListener('touchstart', e => doSeek(e.touches[0].clientX), { passive: true });
+progBar.addEventListener('touchmove', e => doSeek(e.touches[0].clientX), { passive: true });
+
+// ════════════════════════════════════════
+//  PREV / NEXT
+// ════════════════════════════════════════
+function nextTrack() {
+  if (!tracks.length) return;
+  const next = shuffleOn
+    ? shuffleOrder[(shuffleOrder.indexOf(idx) + 1) % shuffleOrder.length]
+    : (idx + 1) % tracks.length;
+  loadTrack(next, true);
+}
+function prevTrack() {
+  if (!tracks.length) return;
+  if (audio.currentTime > 3) { audio.currentTime = 0; return; }
+  const prev = shuffleOn
+    ? shuffleOrder[(shuffleOrder.indexOf(idx) - 1 + shuffleOrder.length) % shuffleOrder.length]
+    : (idx - 1 + tracks.length) % tracks.length;
+  loadTrack(prev, true);
+}
+
+// ════════════════════════════════════════
+//  SHUFFLE / REPEAT
+// ════════════════════════════════════════
+function buildShuffle() { shuffleOrder = [...tracks.keys()].sort(() => Math.random() - 0.5); }
+function toggleShuffle() {
+  shuffleOn = !shuffleOn;
+  if (shuffleOn) buildShuffle();
+  $('shuffle-btn').classList.toggle('on', shuffleOn);
+  $('shuffle-pill').textContent = shuffleOn ? 'Shuffling' : 'Shuffle';
+  $('shuffle-pill').classList.toggle('on', shuffleOn);
+}
+function toggleRepeat() {
+  repeatMode = (repeatMode + 1) % 3;
+  $('repeat-btn').classList.toggle('on', repeatMode > 0);
+}
+
+// ════════════════════════════════════════
+//  UI HELPERS
+// ════════════════════════════════════════
+function setPlaying(p) {
+  isPlaying = p;
+  $('ico-play').style.display = p ? 'none' : '';
+  $('ico-pause').style.display = p ? '' : 'none';
+  $('mini-ico-play').style.display = p ? 'none' : '';
+  $('mini-ico-pause').style.display = p ? '' : 'none';
+  $('vinyl-disc').classList.toggle('spin', p);
+  $('mini-disc').classList.toggle('spin', p);
+}
+function showSpinner(on) { $('loading-arc').classList.toggle('show', on); }
+let toastT;
+function toast(msg) {
+  const el = $('toast'); el.textContent = msg; el.classList.add('show');
+  clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('show'), 6000);
+}
+
+function switchTab(tab) {
+  $('tab-now').classList.toggle('on', tab === 'now');
+  $('tab-queue').classList.toggle('on', tab === 'queue');
+  $('now-panel').classList.toggle('gone', tab !== 'now');
+  $('queue-panel').classList.toggle('on', tab === 'queue');
+}
+
+// ════════════════════════════════════════
+//  QUEUE RENDER
+// ════════════════════════════════════════
+function renderQueue() {
+  const list = $('track-list');
+  $('q-count').textContent = tracks.length + ' track' + (tracks.length !== 1 ? 's' : '');
+  list.innerHTML = '';
+  tracks.forEach((t, i) => {
+    const el = document.createElement('div');
+    el.className = 't-row' + (i === idx ? ' on' : '');
+    const artHtml = t.art
+      ? `<img src="${t.art}" class="show" alt="">`
+      : `<div class="t-disc"></div>`;
+    el.innerHTML = `
+      <div class="t-thumb">${artHtml}</div>
+      <div class="t-meta">
+        <div class="t-title">${esc(t.title)}</div>
+        <div class="t-artist">${esc(t.artist)}</div>
+      </div>
+      <div class="t-dur">${fmt(t.dur)}</div>`;
+    el.addEventListener('click', () => { loadTrack(i, true); switchTab('now'); });
+    list.appendChild(el);
+  });
+}
+function updateQueueActive() {
+  document.querySelectorAll('.t-row').forEach((el, i) => el.classList.toggle('on', i === idx));
+}
+
+// ════════════════════════════════════════
+//  UTILS
+// ════════════════════════════════════════
+function fmt(s) {
+  if (!s || !isFinite(s)) return '0:00';
+  return Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
+}
+function parseName(name) {
+  const base = name.replace(/\.[^.]+$/, '');
+  const i = base.indexOf(' - ');
+  return i !== -1
+    ? { artist: base.slice(0, i).trim(), title: base.slice(i + 3).trim() }
+    : { title: base, artist: 'Unknown Artist' };
+}
+function esc(s) { return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+// Block bounce scroll outside list
+document.addEventListener('touchmove', e => {
+  if (!e.target.closest('.track-list') && !e.target.closest('.presets')) e.preventDefault();
+}, { passive: false });
+</script>
+</body>
+</html>
